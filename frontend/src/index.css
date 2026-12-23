@@ -126,8 +126,6 @@
 .wake-state { padding: 28px; display: flex; flex-direction: column; gap: 12px; }
 .wake-state h3 { margin: 0; color: var(--text-primary); font-size: 17px; }
 .wake-state p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.55; }
-.wake-state label { color: var(--text-primary); font-size: 13px; font-weight: 600; }
-.wake-state input { width: 100%; min-height: 44px; padding: 10px 12px; color: var(--text-primary); background: var(--bg-base); border: 1px solid var(--border-strong); }
 .wake-button { min-height: 44px; cursor: pointer; }
 .wake-progress { display: flex; align-items: center; gap: 10px; }
 .signed-out-state h3 { margin: 0; color: #e7e9ed; font-size: 16px; }.signed-out-state p { margin: 0 0 7px; font-size: 13px; line-height: 1.55; }

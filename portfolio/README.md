@@ -2,11 +2,13 @@
 
 Deployment record: 14 November 2026. Yeh guide current capstone project ke EKS se EC2/k3s migration, public deployment, wake system, security, maintenance aur rollback ko explain karti hai. Resource state aur test results neeche last deployment verification ke hain; yeh live monitoring report nahi hai.
 
+15 November 2026 update: public Start demo server button aur code-free wake API live deploy hue. Existing frontend `v1` prefix par hotfix publish hua; purana homepage entry file `s3://flowent-frontend/portfolio/backup-before-public-wake-2026-11-15/index.html` mein backup hai. CloudFormation stack `UPDATE_COMPLETE`, CloudFront invalidation complete, aur stopped EC2 ko public request se start karke HTTPS application readiness roughly 70 seconds mein verify hui.
+
 Project URL: **https://www.projectrs.me**
 
 ## 1. Ab project kis tarah deployed hai?
 
-Frontend S3 aur CloudFront par hai. Backend aur user ke sandbox ek EC2 instance par k3s ke andar chalte hain. Backend idle hone par EC2 stop ho sakta hai. Website ka static homepage phir bhi available rehta hai. Viewer private demo access code enter karke server start kar sakta hai.
+Frontend S3 aur CloudFront par hai. Backend aur user ke sandbox ek EC2 instance par k3s ke andar chalte hain. Backend idle hone par EC2 stop ho sakta hai. Website ka static homepage phir bhi available rehta hai. Koi bhi visitor Start demo server button se server start kar sakta hai; access code nahi chahiye.
 
 Purana EKS cluster aur uska dedicated infrastructure approval ke baad delete kar diya gaya. Ab us cluster ka control plane, worker nodes, load balancer aur NAT gateway is deployment ke liye running nahi hain.
 
@@ -18,7 +20,7 @@ Viewer ka browser
   |       +-- Static pages / assets: S3, portfolio/v1/
   |       +-- /api/*: HTTPS origin api.projectrs.me
   |
-  +-- Demo wake button + private access code
+  +-- Public Start demo server button
   |     API Gateway HTTP API
   |       Lambda: designated EC2 instance start karta hai
   |
@@ -68,7 +70,7 @@ Single EC2 ek hi failure point hai. Yeh occasional portfolio/interview demo ke l
 | VM staging directory | `/home/ubuntu/capstone-deploy/` |
 | Local recovery material | `portfolio/rollback.local/`, Git-ignored |
 
-Resource IDs aur hostnames credentials nahi hain. Passwords, private keys, access tokens aur wake code is guide mein include nahi kiye gaye hain.
+Resource IDs aur hostnames credentials nahi hain. Passwords, private keys aur access tokens is guide mein include nahi kiye gaye hain.
 
 ## 3. Kaunsi application services use ho rahi hain?
 
@@ -256,30 +258,27 @@ Private key ko display, copy into documentation ya Git commit mat karo. Renewal 
 ### 8.1 Viewer ke liye flow
 
 1. Viewer `https://www.projectrs.me` kholta hai. Static homepage load hota hai.
-2. Backend unavailable ho to frontend demo access code ka form dikhata hai.
-3. Viewer correct private code enter karta hai.
-4. Frontend wake API ke `POST /start` ko call karta hai.
-5. Lambda designated EC2 instance ko start karti hai.
-6. Frontend instance state aur application readiness check karta hai.
-7. Services ready hone par normal login/project flow available hota hai.
+2. Backend unavailable ho to frontend Start demo server button dikhata hai.
+3. Viewer button click karta hai; frontend wake API ke `POST /start` ko bina code call karta hai.
+4. Lambda designated EC2 instance ko start karti hai.
+5. Frontend instance state aur application readiness check karta hai.
+6. Services ready hone par normal login/project flow available hota hai.
 
 Wake time ke andar EC2 boot, k3s, ingress aur application readiness sab aate hain. **30 seconds guaranteed nahi hain.** Warm images aur healthy services help karte hain, lekin slower boots possible hain.
 
 Frontend status polling roughly 3-second intervals par karta hai. Instance `running` hona aur application ready hona alag states hain.
 
-### 8.2 Access code aur permissions
+### 8.2 Public wake aur permissions
 
-- Private code local ignored file `portfolio/wake-code.local` mein hai.
-- Plain code CloudFormation parameter mein nahi bheja gaya; uska SHA-256 hash use hota hai.
+- Wake API par access code nahi hai. Koi bhi HTTP client `POST /start` call karke instance start kar sakta hai; request ke liye account sign-in bhi required nahi hai.
 - API browser CORS origin `https://www.projectrs.me` tak restricted hai.
-- Wrong code rejection aur unexpected Origin rejection verify hue.
-- CORS ko authentication mat samajhna; code start action ka access gate hai.
+- CORS browser behavior control karta hai; direct HTTP clients ko authenticate nahi karta.
 - API stage throttling rate/burst 2 hai. Repeated requests par throttling aa sakti hai.
 - Lambda `StartInstances` permission specified EC2 tak scoped hai.
 - Lambda status ke liye `DescribeInstances` use karti hai.
 - Access logs retention 7 days configured hai.
 
-Code interviewer/friend ko privately share karo. Code ko frontend source, public README ya GitHub par mat daalo. Code leak ho to local code rotate karke wake stack redeploy karna padega; sirf file edit karne se deployed hash update nahi hota.
+Public start se visitors bina code demo dekh sakte hain. Har start ke baad EC2 ka running time aur AWS bill badh sakta hai. Purani ignored `portfolio/wake-code.local` file ab use nahi hoti.
 
 ### 8.3 Idle shutdown timing
 
@@ -307,7 +306,7 @@ Six mocked tests pass hue. Real manual stop/start aur wake verify hue. Full natu
 | Local / remote item | Handling |
 | --- | --- |
 | `k8s/secrets.yml` | Local only; Git-ignored; original file upload/apply nahi ki |
-| `portfolio/wake-code.local` | Local private wake code; Git-ignored |
+| `portfolio/wake-code.local` | Legacy local file; wake API ab ise use nahi karti; Git-ignored |
 | SSH `.pem` key | Existing private file outside repo; guide mein value nahi |
 | `portfolio/rollback.local/` | Local recovery material; Git-ignored |
 | Application Kubernetes Secrets | Required selected values SSH se provision hue |
@@ -496,7 +495,7 @@ Console ke bajay CLI se distribution update karo to pehle fresh config aur ETag 
 
 ### 11.4 Wake stack code update
 
-Sirf wake logic/template change ho tab redeploy chahiye. Local code file preserve karke:
+Sirf wake logic/template change ho tab redeploy chahiye:
 
 ```powershell
 npm --prefix portfolio/wake ci
@@ -529,6 +528,8 @@ Script generated `wake/packaged.yml` recreate karta hai. Package/deploy se S3 ar
 | Actual Google browser sign-in | User manual check pending |
 | Actual paid AI provider request | User manual check pending |
 | Real phone full workflow | Manual responsive/scroll check recommended |
+
+Upar ke code-related checks 14 November ke original deployment record hain. 15 November ke code-free wake update par 4 wake unit tests pass hue, public `POST /start` bina body/code accept hua, unexpected Origin reject hua, aur real EC2 start se HTTPS app readiness roughly 70 seconds mein pass hui.
 
 ### Verification commands aur unka impact
 
@@ -631,6 +632,10 @@ Deployment inventory mein ECR image sizes ka sum approximately 8.11 GiB tha. Sha
 Traffic, longer EC2 uptime, CPU surplus credits, tax, external services aur credit expiry actual runway ko shorten kar sakte hain. **Paid account credits zero hone par automatic shutdown assume mat karo; billing continue ho sakti hai.** Billing console mein current balance/expiry aur budget alerts check karna hoga. Is migration mein zero-balance shutdown system deploy nahi kiya gaya.
 
 Project ko technically months/years operate kar sakte ho, jab tak bills, domain, dependencies aur certificates maintain hote hain. Current credits par one-year free operation promise nahi hai. TLS deadline credit runway se alag hai.
+
+Public Start demo server button ke baad kisi bhi visitor ka click EC2 ko jaga sakta hai. Isse on-hours aur credit consumption estimate se zyada ho sakte hain. Zyada calendar days tak deployment chalane ke liye idle timer enabled rakho, AWS Budgets mein alert set karo, billing console mein current credit balance aur expiry dekho, aur paid billing ke liye ready raho. AWS credit ki expiry date ya Free Tier period ko application setting se extend nahi kiya ja sakta.
+
+Ek baar start hone ke baad zyada der tak server online rakhna ho to `portfolio/idle-stop.sh` ka `idle_seconds=600` badha kar script VM par reinstall karo, ya section 10.4 ke mutabik timer temporarily disable karo. Sandbox Redis TTL alag 20 minutes hai; workspace inactivity limit badhane ke liye uski configuration bhi alag update karni hogi. Zyada uptime se EC2 charges badhenge.
 
 ## 16. Common problems ka troubleshooting
 

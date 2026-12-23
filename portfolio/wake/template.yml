@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Flowent demo wake API - starts one stopped EC2 instance after access code verification.
+Description: Flowent demo wake API - lets visitors start the designated EC2 instance while limiting requests and IAM scope.
 Metadata:
   AWSToolsMetrics:
     AWSAgentToolkit: aws-cloudformation@3
@@ -18,11 +18,6 @@ Parameters:
     Type: String
     Default: https://www.projectrs.me
     AllowedPattern: '^https://[A-Za-z0-9.-]+$'
-  WakeCodeHash:
-    Type: String
-    NoEcho: true
-    AllowedPattern: '^[0-9a-f]{64}$'
-    Description: SHA-256 of a random access code; never pass the plain code to CloudFormation.
 Resources:
   WakeAccessLogs:
     Type: AWS::Logs::LogGroup
@@ -57,10 +52,10 @@ Resources:
     Type: AWS::Serverless::Function
     Metadata:
       com.aws.cloudformation.Context:
-        why: Access code gates the only mutating action; status stays readable for UI polling. Uses the account's unreserved concurrency because this account cannot reserve capacity without violating its minimum unreserved pool; the API stage throttles requests.
+        why: Public start action lets any visitor wake the demo. Status remains readable for UI polling. Uses unreserved concurrency because this account cannot reserve capacity without violating its minimum unreserved pool; the API stage throttles requests.
         must:
           - Start permission remains scoped to the named EC2 instance.
-          - Never log the submitted access code.
+          - Keep API stage throttling to limit repeated public requests.
     Properties:
       CodeUri: ./
       Handler: handler.handler
@@ -73,7 +68,6 @@ Resources:
         Variables:
           INSTANCE_ID: !Ref InstanceId
           SITE_ORIGIN: !Ref SiteOrigin
-          WAKE_CODE_SHA256: !Ref WakeCodeHash
       Policies:
         - Statement:
             - Sid: StartDemoInstance

@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
 import { DescribeInstancesCommand, EC2Client, StartInstancesCommand } from '@aws-sdk/client-ec2'
 
 const client = new EC2Client({ region: process.env.AWS_REGION })
@@ -28,16 +27,6 @@ export function createHandler(ec2 = client, env = process.env) {
       }
 
       if (method === 'POST' && path === '/start') {
-        let body
-        try { body = JSON.parse(event.body || '{}') } catch { return reply(400, { message: 'Invalid request' }) }
-        if (typeof body.code !== 'string' || !/^[0-9a-f]{64}$/i.test(env.WAKE_CODE_SHA256 || '')) {
-          return reply(401, { message: 'Invalid access code' })
-        }
-
-        const submitted = createHash('sha256').update(body.code).digest()
-        const expected = Buffer.from(env.WAKE_CODE_SHA256, 'hex')
-        if (!timingSafeEqual(submitted, expected)) return reply(401, { message: 'Invalid access code' })
-
         const state = await instanceState()
         if (state === 'running' || state === 'pending') return reply(200, { state })
         if (state === 'stopping') return reply(409, { message: 'Server is stopping. Try again shortly.' }, { 'retry-after': '15' })

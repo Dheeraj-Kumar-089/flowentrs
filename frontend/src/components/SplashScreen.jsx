@@ -15,7 +15,6 @@ export default function SplashScreen({ onSandboxCreated, notice }) {
   const [loadingLabel, setLoadingLabel] = useState('')
   const [error, setError] = useState('')
   const [backendUnavailable, setBackendUnavailable] = useState(false)
-  const [wakeCode, setWakeCode] = useState('')
   const [waking, setWaking] = useState(false)
   const [wakeMessage, setWakeMessage] = useState('')
   const [sessionRefresh, setSessionRefresh] = useState(0)
@@ -74,19 +73,12 @@ export default function SplashScreen({ onSandboxCreated, notice }) {
   }, [sessionRefresh])
 
   const wakeBackend = async () => {
-    if (!wakeCode.trim()) {
-      setError('Enter the demo access code first')
-      return
-    }
-
     setWaking(true)
     setError('')
     setWakeMessage('Starting the demo server')
     try {
       const response = await fetch(`${wakeApi}/start`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: wakeCode.trim() })
+        method: 'POST'
       })
       const start = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(start.message || 'Unable to start the demo server')
@@ -104,7 +96,6 @@ export default function SplashScreen({ onSandboxCreated, notice }) {
           if (!sessionResponse.ok) continue
           await sessionResponse.json()
           setBackendUnavailable(false)
-          setWakeCode('')
           setSessionRefresh(value => value + 1)
           return
         } catch {
@@ -315,17 +306,7 @@ export default function SplashScreen({ onSandboxCreated, notice }) {
           {backendUnavailable && wakeApi ? (
             <div className="wake-state">
               <h3>Start the live demo</h3>
-              <p>The server rests when no workspace is active. Enter the access code to bring it online, then sign in.</p>
-              <label htmlFor="wake-code">Demo access code</label>
-              <input
-                id="wake-code"
-                type="password"
-                value={wakeCode}
-                onChange={event => setWakeCode(event.target.value)}
-                onKeyDown={event => { if (event.key === 'Enter' && !waking) wakeBackend() }}
-                disabled={waking}
-                autoComplete="off"
-              />
+              <p>The server rests when no workspace is active. Start it here, then sign in.</p>
               <button type="button" onClick={wakeBackend} disabled={waking} className="primary-button wake-button">
                 {waking ? 'Starting server…' : 'Start demo server'}
               </button>
