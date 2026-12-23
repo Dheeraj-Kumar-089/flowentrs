@@ -1,14 +1,24 @@
 # Flowent
 
-AI-powered cloud IDE for building React apps in your browser, powered by Google Gemini and Kubernetes.
+Flowent is a browser-based cloud IDE that spins up isolated, per-user React + Vite environments on demand inside a Kubernetes cluster. Each sandbox runs as a dedicated pod pre-loaded with a starter template. Users interact with a VS Code-style UI that includes a live preview pane, a file explorer, an integrated terminal, and an AI chat panel powered by Gemini via LangChain/LangGraph.
 
-[Demo](https://www.projectrs.me)
+The AI agent reads, creates, and updates files directly inside the running pod in real time, triggering Vite's HMR so changes appear instantly in the preview without a full reload.
+
+> **CORE VALUE PROPOSITION**
+>
+> Spin up a production-quality React sandbox in one click, describe what you want to build in plain English, and watch the AI write and hot-reload the code while you observe it live in the same browser tab.
 
 ## The Problem & Solution
 
 **The Problem:** Starting a frontend project usually means installing dependencies, configuring a development environment, and switching between an editor, terminal, browser, and AI chat.
 
 **The Solution:** Flowent brings everything into one browser workspace. Each project runs in its own Kubernetes sandbox with a live preview, file explorer, terminal, and AI assistant that can read, edit, and validate code. Workspace files sync to S3 so projects can be reopened later.
+
+## Target users
+
+- Frontend developers who want a zero-setup coding environment
+- Students & learners exploring React without local toolchain pain
+- Educators running classes where each student needs a working sandbox in seconds
 
 ## Architecture
 
