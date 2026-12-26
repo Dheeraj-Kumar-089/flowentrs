@@ -1,8 +1,8 @@
+<div align="center">
+
 # Flowent
 
 Flowent is a browser-based cloud IDE that spins up isolated, per-user React + Vite environments on demand inside a Kubernetes cluster. Each sandbox runs as a dedicated pod pre-loaded with a starter template. Users interact with a VS Code-style UI that includes a live preview pane, a file explorer, an integrated terminal, and an AI chat panel powered by Gemini via LangChain/LangGraph.
-
-## Tech Stack
 
 ![Node.js](https://img.shields.io/badge/Node.js-20-339933?logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -18,16 +18,14 @@ Flowent is a browser-based cloud IDE that spins up isolated, per-user React + Vi
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-S3%20%7C%20EC2%20%7C%20ECR%20%7C%20CloudFront%20%7C%20API%20Gateway%20%7C%20Lambda-232F3E?logo=amazonaws&logoColor=white)
 ![Socket.IO](https://img.shields.io/badge/Socket.IO-terminal-010101?logo=socketdotio&logoColor=white)
-![Prism.js](https://img.shields.io/badge/Prism.js-syntax_highlighting-5A45FF?logo=prism&logoColor=white)
 ![Google OAuth](https://img.shields.io/badge/Google-OAuth_2.0-4285F4?logo=google&logoColor=white)
 ![JWT](https://img.shields.io/badge/JWT-authentication-000000?logo=jsonwebtokens&logoColor=white)
-![Groq](https://img.shields.io/badge/Groq-AI_fallback-F55036?logo=groq&logoColor=white)
-![OpenRouter](https://img.shields.io/badge/OpenRouter-AI_fallback-6467F2?logo=openrouter&logoColor=white)
 ![NGINX](https://img.shields.io/badge/NGINX-Ingress-009639?logo=nginx&logoColor=white)
 ![Skaffold](https://img.shields.io/badge/build-skaffold-00ADD8)
-![ISC License](https://img.shields.io/badge/license-ISC-blue)
 
 The AI agent reads, creates, and updates files directly inside the running pod in real time, triggering Vite's HMR so changes appear instantly in the preview without a full reload.
+
+</div>
 
 > **CORE VALUE PROPOSITION**
 >
