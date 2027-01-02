@@ -87,7 +87,7 @@ flowchart TD
 Two deployment setups are included in the repository:
 
 - **Azure for Students (`deploy/azure/`):** Single `Standard_B2s` VM (`2 vCPU / 4 GB RAM`) running `k3s`, `ingress-nginx`, Redis, RabbitMQ, and Flowent services using GHCR images. Uses **Cloudflare Tunnel** (no public IPv4 cost), a **Cloudflare Worker** API proxy, flat sandbox hostnames (`preview-<id>.projectrs.me` / `agent-<id>.projectrs.me`) for free 1-level SSL, an **Azure Functions** wake API using Managed Identity (`GET /api/status`, `POST /api/start`), and a `systemd` timer (`flowent-idle.timer`) that auto-deallocates the VM after 15 minutes of inactivity.
-- **AWS Portfolio (`portfolio/` & `k8s/`):** Serves the frontend through S3 and CloudFront, with the backend on EC2 running k3s and an API Gateway/Lambda wake endpoint.
+- **AWS / EKS Kubernetes (`k8s/`):** Existing Kubernetes manifests (HPA, Cluster Autoscaler, RBAC, ingress) are preserved in `k8s/`. The previous S3/CloudFront + EC2 k3s + Lambda wake setup (`portfolio/`) is kept locally and not currently tracked on this branch.
 
 The notification service is included in the repository but is not enabled in these deployments.
 
@@ -99,7 +99,7 @@ The notification service is included in the repository but is not enabled in the
 
 ## Scalability & Load Testing Results
 
-Full details and methodology are documented in [`RESULTS.md`](RESULTS.md).
+Full details and methodology are documented in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
 | Benchmark | Workload | Peak Result | Reliability | Key Outcome |
 | :--- | :--- | :--- | :--- | :--- |
@@ -131,7 +131,7 @@ Full details and methodology are documented in [`RESULTS.md`](RESULTS.md).
 **Option B — AWS / Existing Kubernetes Setup:**
 1. Prepare a Kubernetes cluster, container registry, MongoDB, Redis, RabbitMQ, and an S3 workspace bucket.
 2. Use [`k8s/secrets.yml.example`](k8s/secrets.yml.example) as a reference to configure database connections, Google OAuth, JWT, AI provider keys, and AWS credentials in Kubernetes Secrets.
-3. Follow the [portfolio deployment guide](portfolio/README.md) to build images and deploy the services. Update the repository's domain, OAuth callback, ingress, image registry, and bucket settings for your own environment.
+3. Update the repository's domain, OAuth callback, ingress, image registry, and bucket settings for your own environment and apply the manifests in `k8s/`.
 
 ### 2. Frontend
 
@@ -158,8 +158,8 @@ Open `http://localhost:5173`. The frontend requires a configured backend; its `/
 - `notification/`: RabbitMQ-based login email notifications.
 - `deploy/azure/`: Azure `k3s` manifests, GHCR build script, Cloudflare Tunnel/Worker configs, idle auto-deallocate scripts, and Azure Functions wake API.
 - `k8s/`: AWS/EKS Kubernetes manifests (preserved intact).
-- `portfolio/`: AWS deployment scripts, Lambda wake logic, and deployment guide.
-- `RESULTS.md`: Full `k6` HPA and `KWOK` scalability benchmark report.
+- `benchmarks/`: Full `k6` HPA and `KWOK` scalability benchmark report (`RESULTS.md`) and raw summary outputs.
+- `testing/`: Local `k6` HPA and `KWOK` 1,000-sandbox load-testing scripts and manifests.
 
 ## Security Notes
 
