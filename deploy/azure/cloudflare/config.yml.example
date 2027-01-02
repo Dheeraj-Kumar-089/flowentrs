@@ -1,0 +1,18 @@
+# Copy to /etc/cloudflared/config.yml on your Azure VM.
+# Replace <TUNNEL_ID> and <YOUR_DOMAIN> (default: projectrs.me).
+# Points directly to ingress-nginx NodePort (30080) — NO Azure Public IPv4 needed!
+tunnel: <TUNNEL_ID>
+credentials-file: /etc/cloudflared/<TUNNEL_ID>.json
+
+ingress:
+  # Backend API routes (/api/auth, /api/sandbox, /api/ai)
+  - hostname: api.projectrs.me
+    service: http://127.0.0.1:30080
+
+  # Flat sandbox hostnames (preview-<id>.projectrs.me & agent-<id>.projectrs.me)
+  # Covered by Cloudflare Free 1-level Universal SSL (*.projectrs.me)!
+  - hostname: "*.projectrs.me"
+    service: http://127.0.0.1:30080
+
+  # Catch-all (required by cloudflared)
+  - service: http_status:404

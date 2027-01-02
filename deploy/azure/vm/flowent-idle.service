@@ -1,0 +1,7 @@
+[Unit]
+Description=Flowent idle check and Azure VM self-deallocate
+After=network-online.target k3s.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/flowent-idle-deallocate.sh

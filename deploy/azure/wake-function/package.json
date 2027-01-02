@@ -1,0 +1,10 @@
+{
+  "name": "flowent-azure-wake",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serverless Azure Function Wake API (GET /status, POST /start) for Flowent B2s VM — zero external SDK deps.",
+  "main": "src/functions/*.js",
+  "dependencies": {
+    "@azure/functions": "^4.6.0"
+  }
+}
