@@ -17,6 +17,8 @@ Flowent is a browser-based cloud IDE that spins up isolated, per-user React + Vi
 ![LangChain and LangGraph](https://img.shields.io/badge/LangChain-LangGraph-1C3C3C?logo=langchain&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS-S3%20%7C%20EC2%20%7C%20ECR%20%7C%20CloudFront%20%7C%20API%20Gateway%20%7C%20Lambda-232F3E?logo=amazonaws&logoColor=white)
+![Azure](https://img.shields.io/badge/Azure-VM%20%7C%20k3s%20%7C%20Functions-0078D4?logo=microsoftazure&logoColor=white)
+![Cloudflare](https://img.shields.io/badge/Cloudflare-Tunnel%20%7C%20Workers-F38020?logo=cloudflare&logoColor=white)
 ![Socket.IO](https://img.shields.io/badge/Socket.IO-terminal-010101?logo=socketdotio&logoColor=white)
 ![Google OAuth](https://img.shields.io/badge/Google-OAuth_2.0-4285F4?logo=google&logoColor=white)
 ![JWT](https://img.shields.io/badge/JWT-authentication-000000?logo=jsonwebtokens&logoColor=white)
@@ -82,15 +84,54 @@ flowchart TD
     Queue -.-> Notify["Optional email notification service"]
 ```
 
-The portfolio deployment serves the frontend through S3 and CloudFront, with the backend on EC2 running k3s. An API Gateway/Lambda wake endpoint can start the demo server when it is stopped. The notification service is included in the repository but is not enabled in this deployment.
+Two deployment setups are included in the repository:
+
+- **Azure for Students (`deploy/azure/`):** Single `Standard_B2s` VM (`2 vCPU / 4 GB RAM`) running `k3s`, `ingress-nginx`, Redis, RabbitMQ, and Flowent services using GHCR images. Uses **Cloudflare Tunnel** (no public IPv4 cost), a **Cloudflare Worker** API proxy, flat sandbox hostnames (`preview-<id>.projectrs.me` / `agent-<id>.projectrs.me`) for free 1-level SSL, an **Azure Functions** wake API using Managed Identity (`GET /api/status`, `POST /api/start`), and a `systemd` timer (`flowent-idle.timer`) that auto-deallocates the VM after 15 minutes of inactivity.
+- **AWS Portfolio (`portfolio/` & `k8s/`):** Serves the frontend through S3 and CloudFront, with the backend on EC2 running k3s and an API Gateway/Lambda wake endpoint.
+
+The notification service is included in the repository but is not enabled in these deployments.
+
+## Reliability & Lifecycle Improvements
+
+- **Compensating rollback on sandbox startup:** `POST /api/sandbox/start` uses `Promise.allSettled` to create the pod, service, and Redis TTL key. If any step fails, it automatically rolls back the already-created resources so no orphaned pods, services, or keys are left behind.
+- **Orphan sandbox reaper (`sandbox/server/src/kubernetes/reaper.js`):** Periodically scans sandbox pods (default: every `5 min` with a `2 min` grace window; configurable via `ORPHAN_REAPER_ENABLED`, `ORPHAN_REAPER_INTERVAL_MS`, and `ORPHAN_GRACE_MS`) and removes any pod/service whose Redis TTL key is missing—catching cases where expiry events were missed during restarts.
+- **Multi-replica-safe Redis expiry cleanup:** The expiry listener filters for `sandbox:*` keys, ignores `404` responses when multiple replicas handle the same expiry event, and logs a warning instead of crashing when `notify-keyspace-events` cannot be set dynamically.
+
+## Scalability & Load Testing Results
+
+Full details and methodology are documented in [`RESULTS.md`](RESULTS.md).
+
+| Benchmark | Workload | Peak Result | Reliability | Key Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| **Test A (`k6` + Local K8s HPA)** | Stateless APIs (`/api/auth/me`, `/api/sandbox/project`, `/api/sandbox/health`) | **1,000 concurrent VUs** • **91,866 reqs** • **458.35 req/s** | **0.16% error rate** (`147 / 91,866`) • **99.87% checks passed** | Cut errors **`35.63% → 0.16%`** and `p(95)` **`18.24s → 1.86s`**; HPA scaled **`auth` `1 → 4`** and **`sandbox` `1 → 5`**. |
+| **Test B (`KWOK` 10-Node Sim)** | Dynamic 3-container sandbox pods + Services + Redis TTL expiry | **1,000 `3/3 Running` pods + 1,000 Services** (`160 vCPU / 640 GiB`) | **`Failed: 0`** • Burst `p50: 555ms`, `p95: 1,771ms` (`30.09s`) | Verified full lifecycle **`0 → 1,000 → 0`** via Redis expiry (`228` created / `772` reused). |
+
+### Test A: Before vs After Tuning (`1,000` Concurrent VUs)
+
+| Metric | Run 1 (Before Tuning) | Run 2 (After Tuning) |
+| :--- | ---: | ---: |
+| **Total HTTP Requests** | `20,906` | **`91,866`** (`4.4×`) |
+| **Throughput (RPS)** | `141.39 req/s` | **`458.35 req/s`** (`3.2×`) |
+| **Checks Succeeded** | `70.82%` | **`99.87%`** (`122,340 / 122,488`) |
+| **Auth `/api/auth/me`** | `90%` (`683` failed) | **`99.997%`** (`30,621 / 30,622`) |
+| **HTTP Error Rate** | `35.63%` | **`0.16%`** |
+| **Median / `p(95)` Latency** | `380.63 ms` / `18.24 s` | **`322.09 ms`** / **`1.86 s`** |
+| **HPA Replicas** | `auth` `1 → 4`, `sandbox` `1 → 3` | **`auth` `1 → 4`, `sandbox` `1 → 5`** |
+
+*Key fixes from Run 1 → Run 2:* increased liveness probe timeout (`1s → 10s`, `failureThreshold: 6`) to stop Kubelet kills under load, raised CPU limits (`300m → 1000m`, keeping `100m` request for HPA scaling), and raised `sandbox-hpa` `maxReplicas` from `3 → 5`.
 
 ## Setup & Deployment
 
 ### 1. Backend
 
+**Option A — Azure (`k3s` + Cloudflare Tunnel + Auto-Wake):**
+1. Follow [`deploy/azure/README.md`](deploy/azure/README.md) to set up the `Standard_B2s` VM, `k3s`, Cloudflare Tunnel/Worker, GHCR images (`deploy/azure/build-push-ghcr.ps1`), idle auto-deallocate timer, and Azure Functions wake API.
+2. Copy [`deploy/azure/k8s-manifests/secrets.yml.example`](deploy/azure/k8s-manifests/secrets.yml.example) to `secrets.yml` **on the VM only** and fill in real credentials.
+
+**Option B — AWS / Existing Kubernetes Setup:**
 1. Prepare a Kubernetes cluster, container registry, MongoDB, Redis, RabbitMQ, and an S3 workspace bucket.
 2. Use [`k8s/secrets.yml.example`](k8s/secrets.yml.example) as a reference to configure database connections, Google OAuth, JWT, AI provider keys, and AWS credentials in Kubernetes Secrets.
-3. Follow the [deployment guide](portfolio/README.md) to build images and deploy the services. Update the repository's domain, OAuth callback, ingress, image registry, and bucket settings for your own environment.
+3. Follow the [portfolio deployment guide](portfolio/README.md) to build images and deploy the services. Update the repository's domain, OAuth callback, ingress, image registry, and bucket settings for your own environment.
 
 ### 2. Frontend
 
@@ -109,14 +150,16 @@ Open `http://localhost:5173`. The frontend requires a configured backend; its `/
 - `frontend/`: Browser workspace and landing page.
 - `auth/`: Google sign-in and JWT authentication.
 - `ai-orchestration/`: AI agent, provider fallbacks, and code-editing tools.
-- `sandbox/server/`: Project management and sandbox lifecycle.
+- `sandbox/server/`: Project management, sandbox lifecycle, rollback, and orphan pod reaper (`reaper.js`).
 - `sandbox/router/`: Preview and agent request routing.
 - `sandbox/agent/`: File operations, build validation, and terminal access.
 - `sandbox/template/`: React/Vite starter workspace.
 - `sandbox/sync-agent/`: Workspace persistence in S3.
 - `notification/`: RabbitMQ-based login email notifications.
-- `k8s/`: Kubernetes manifests.
-- `portfolio/`: Deployment scripts, server wake logic, and deployment guide.
+- `deploy/azure/`: Azure `k3s` manifests, GHCR build script, Cloudflare Tunnel/Worker configs, idle auto-deallocate scripts, and Azure Functions wake API.
+- `k8s/`: AWS/EKS Kubernetes manifests (preserved intact).
+- `portfolio/`: AWS deployment scripts, Lambda wake logic, and deployment guide.
+- `RESULTS.md`: Full `k6` HPA and `KWOK` scalability benchmark report.
 
 ## Security Notes
 
