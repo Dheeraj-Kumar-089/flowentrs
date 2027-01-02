@@ -1,0 +1,16 @@
+# Lightweight local MongoDB + Redis for Test B (KWOK 1,000 sandbox pods).
+# Why outside the KWOK cluster? Because `kwokctl` simulates only the K8s control plane
+# (no real kubelet/container runtime), so sandbox-server + Mongo + Redis run locally
+# and talk to the KWOK kube-apiserver via KUBECONFIG.
+services:
+  mongo:
+    image: mongo:7
+    container_name: flowent-kwok-mongo
+    ports:
+      - "27017:27017"
+  redis:
+    image: redis:7-alpine
+    container_name: flowent-kwok-redis
+    command: ["redis-server", "--notify-keyspace-events", "Ex"]
+    ports:
+      - "6379:6379"

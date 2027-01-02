@@ -1,0 +1,9 @@
+# Expands KWOK's default /24 Service CIDR (254 ClusterIPs) by adding a /16 pool (65,534 ClusterIPs).
+# Uses Kubernetes native dynamic ServiceCIDR (networking.k8s.io/v1, GA in K8s 1.33+ / KWOK v1.36).
+apiVersion: networking.k8s.io/v1
+kind: ServiceCIDR
+metadata:
+  name: flowent-sandbox-pool
+spec:
+  cidrs:
+    - 10.96.0.0/16
