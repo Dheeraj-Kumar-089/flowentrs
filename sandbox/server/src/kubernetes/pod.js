@@ -225,6 +225,15 @@ export async function deletePod(sandboxId) {
     return response;
 }
 
+export async function listSandboxPods() {
+    const podList = await k8sCoreV1Api.listNamespacedPod({
+        namespace: 'default',
+        labelSelector: 'sandboxId'
+    });
+
+    return podList.items ?? [];
+}
+
 export async function waitForPodDeletion(sandboxId, timeoutMs = 15000) {
     const deadline = Date.now() + timeoutMs;
 

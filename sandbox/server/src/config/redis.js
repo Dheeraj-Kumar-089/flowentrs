@@ -16,21 +16,39 @@ export async function deleteSandboxKey(sandboxId) {
     await redis.del(`sandbox:${sandboxId}`);
 }
 
-subscriber.config('SET', 'notify-keyspace-events', 'Ex');
+export async function existsSandboxKey(sandboxId) {
+    return (await redis.exists(`sandbox:${sandboxId}`)) === 1;
+}
+
+const ignoreNotFound = async (operation) => {
+    try {
+        await operation();
+    } catch (error) {
+        if (error?.code !== 404 && error?.response?.statusCode !== 404) throw error;
+    }
+};
+
+subscriber.config('SET', 'notify-keyspace-events', 'Ex').catch((err) => {
+    console.warn('Could not enable notify-keyspace-events (relying on server/orphan reaper):', err?.message);
+});
 
 subscriber.subscribe('__keyevent@0__:expired')
 
 subscriber.on('message', async (channel, key) => {
+    if (!key?.startsWith('sandbox:')) return;
     console.log(`Key expired: ${key}`);
 
     /**
      *  sandbox:019e4104-020b-764e-b366-74ee0429d36a
      */
     const sandboxId = key.split(':')[ 1 ];
+    if (!sandboxId) return;
 
-    // Delete the associated Kubernetes resources
-    await deletePod(sandboxId);
-    await deleteService(sandboxId);
+    // Delete the associated Kubernetes resources safely (404-tolerant across replicas)
+    await Promise.allSettled([
+        ignoreNotFound(() => deletePod(sandboxId)),
+        ignoreNotFound(() => deleteService(sandboxId))
+    ]);
 })
 
 export default { subscriber }

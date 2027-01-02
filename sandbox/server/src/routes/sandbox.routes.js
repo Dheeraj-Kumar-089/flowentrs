@@ -63,11 +63,23 @@ router.post("/start", authMiddleware, async (req, res) => {
 
     const sandboxId = uuid();
 
-    await Promise.all([
+    const results = await Promise.allSettled([
         createPod(sandboxId, projectId),
         createService(sandboxId),
         createSandboxKey(sandboxId)
     ]);
+
+    const firstFailure = results.find((result) => result.status === 'rejected');
+    if (firstFailure) {
+        // Compensating rollback prevents orphaned pods/services/keys on partial failure
+        // (e.g., Service CIDR exhaustion, transient K8s API error, or Redis blip).
+        await Promise.allSettled([
+            ignoreNotFound(() => deletePod(sandboxId)),
+            ignoreNotFound(() => deleteService(sandboxId)),
+            deleteSandboxKey(sandboxId)
+        ]);
+        throw firstFailure.reason;
+    }
 
     return res.status(201).json({
         message: 'Sandbox environment created successfully',
